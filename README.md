@@ -55,7 +55,7 @@ PROMPT_LIBRARY_IMAGE_SERVICE_URL=http://127.0.0.1:8790 \
 
 ### 腾讯云服务器部署
 
-部署文件可放在 `/opt/homelab/compose/prompt-library/`，数据库目录使用 `/opt/homelab/data/prompt-library/`，原图目录使用 `/var/lib/prompt-library-media/`。把 `.env.example` 复制成 `.env` 后，填入账号和随机强密码，限制文件权限。
+需要 Docker 和 Docker Compose V2。部署文件可放在 `/opt/homelab/compose/prompt-library/`，数据库目录使用 `/opt/homelab/data/prompt-library/`，原图目录使用 `/var/lib/prompt-library-media/`。把 `.env.example` 复制成 `.env` 后，设置登录账号 `PROMPT_LIBRARY_USER` 和随机强密码 `PROMPT_LIBRARY_PASSWORD`。
 
 先启动 [内网图像服务](image-worker/README.md)。提示词库 Compose 会加入 `cozyweb_image_internal` 网络，默认从仓库内的 `image-worker/.env` 读取内部密钥。图像服务若沿用现有服务器目录，可通过 `PROMPT_LIBRARY_IMAGE_ENV_FILE=/opt/homelab/compose/fastapi/image-worker/.env` 指定密钥文件。
 
@@ -64,8 +64,8 @@ sudo install -d -m 0750 -o 10001 -g 10001 /opt/homelab/data/prompt-library
 sudo install -d -m 0700 -o 10001 -g 10001 /var/lib/prompt-library-media
 cp .env.example .env
 chmod 600 .env
-# 编辑 .env，填写 PROMPT_LIBRARY_PASSWORD
-docker compose up -d --build
+# 编辑 .env，确认账号并填写密码
+docker compose up -d --build --wait
 curl --fail http://127.0.0.1:8787/healthz
 ```
 
