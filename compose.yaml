@@ -1,0 +1,45 @@
+services:
+  prompt-library:
+    build: .
+    init: true
+    restart: unless-stopped
+    env_file: ${PROMPT_LIBRARY_IMAGE_ENV_FILE:-./image-worker/.env}
+    environment:
+      PROMPT_LIBRARY_DB: /data/library.sqlite3
+      PROMPT_LIBRARY_USER: ${PROMPT_LIBRARY_USER:?Set the library account in .env}
+      PROMPT_LIBRARY_PASSWORD: ${PROMPT_LIBRARY_PASSWORD:?Set the library password in .env}
+      PROMPT_LIBRARY_BASE_PATH: ${PROMPT_LIBRARY_BASE_PATH:-/}
+      PROMPT_LIBRARY_IMAGE_SERVICE_URL: http://image-worker:8000
+    networks:
+      - default
+      - images
+    ports:
+      - "127.0.0.1:${PROMPT_LIBRARY_PORT:-8787}:8080"
+    volumes:
+      - type: bind
+        source: ${PROMPT_LIBRARY_DATA_DIR:-./data}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROMPT_LIBRARY_MEDIA_DIR:-./media}
+        target: /data/library.sqlite3.images
+        bind:
+          create_host_path: false
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/healthz', timeout=2).read()"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+networks:
+  default:
+    name: prompt_library_edge
+  images:
+    name: cozyweb_image_internal
+    external: true

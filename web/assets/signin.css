@@ -1,0 +1,140 @@
+:root {
+  color-scheme: light;
+  --canvas: #f4f6f9;
+  --paper: #ffffff;
+  --ink: #172238;
+  --secondary: #4d5e78;
+  --line: #dde4ee;
+  --control-line: #8190a7;
+  --blue: #2360eb;
+  --blue-hover: #1b50ce;
+  --blue-active: #1947ba;
+  --blue-tint: #eaf1ff;
+  --danger: #922938;
+  font: 1rem/1.5 "Avenir Next", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+.signin-card {
+  width: min(100%, 428px);
+  padding: clamp(22px, 6vw, 35px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow: 0 2px 6px rgb(22 40 72 / .035), 0 18px 45px rgb(22 40 72 / .075);
+}
+
+.signin-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-block-end: 22px;
+  margin-block-end: 23px;
+  border-block-end: 1px solid var(--line);
+}
+
+.signin-mark { display: block; flex: none; }
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.15rem, 5vw, 1.44rem);
+  font-weight: 760;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+
+form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 17px; }
+.signin-field { display: grid; min-width: 0; gap: 7px; }
+label { color: var(--secondary); font-size: .875rem; font-weight: 650; }
+input, button { font: inherit; }
+
+input {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 13px;
+  border: 1px solid var(--control-line);
+  border-radius: 10px;
+  background: #f9fbfd;
+  color: var(--ink);
+}
+
+.password-field { position: relative; }
+#password { padding-inline-end: 66px; }
+
+#toggle-password {
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-end: 3px;
+  min-width: 48px;
+  padding-inline: 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--secondary);
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+button { cursor: pointer; transition: background-color 140ms ease; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+input:focus { border-color: var(--blue); background: var(--paper); }
+input:user-invalid:not(:focus) { border-color: var(--danger); }
+#toggle-password:focus-visible { outline-offset: -2px; }
+
+#signin-error {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid #dda1ac;
+  border-radius: 8px;
+  background: #fff1f3;
+  color: var(--danger);
+  font-size: .875rem;
+}
+
+.signin-submit {
+  min-height: 48px;
+  margin-block-start: 5px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--blue);
+  color: var(--paper);
+  font-weight: 750;
+}
+
+@media (hover: hover) {
+  #toggle-password:hover { background: var(--blue-tint); color: var(--blue-hover); }
+  .signin-submit:hover { background: var(--blue-hover); }
+}
+
+#toggle-password:is(:active, [aria-pressed="true"]) { background: var(--blue-tint); color: var(--blue-hover); }
+.signin-submit:active { background: var(--blue-active); }
+
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+
+@media (prefers-contrast: more) {
+  :root { --secondary: var(--ink); --line: var(--ink); --control-line: var(--ink); }
+  .signin-card { box-shadow: none; }
+  :focus-visible { outline-width: 3px; }
+}
+
+@media (forced-colors: active) {
+  .signin-card, .signin-heading { border-color: CanvasText; }
+  input, .signin-submit, #toggle-password { border: 1px solid ButtonText; }
+  :focus-visible { outline-color: Highlight; }
+}

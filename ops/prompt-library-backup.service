@@ -1,0 +1,21 @@
+[Unit]
+Description=Prompt Library database and image snapshot
+Requires=docker.service
+After=docker.service
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/homelab/compose/prompt-library
+ExecStart=/usr/bin/python3 /opt/homelab/compose/prompt-library/backup.py create --compose /opt/homelab/compose/prompt-library/compose.yaml --database /opt/homelab/data/prompt-library/library.sqlite3 --media-dir /var/lib/prompt-library-media --output /var/lib/prompt-library-backup --keep 14
+StateDirectory=prompt-library-backup
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStartSec=15min
+Restart=on-failure
+RestartSec=45s
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+NoNewPrivileges=true

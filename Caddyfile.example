@@ -1,0 +1,3 @@
+prompts.cozyweb.cloud {
+    reverse_proxy prompt-library:8080
+}
