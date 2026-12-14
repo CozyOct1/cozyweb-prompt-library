@@ -1,36 +1,19 @@
 <!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f6f9">
-  <title>登录 · 我的提示词库</title>
-  <link rel="icon" href="./assets/library-mark.svg?v=3" type="image/svg+xml">
-  <link rel="icon" href="./assets/library-icon-32.png?v=3" sizes="32x32" type="image/png">
-  <link rel="stylesheet" href="./assets/signin.css?v=7">
-  <script src="./assets/signin.js?v=3" defer></script>
-</head>
-<body>
-  <main class="signin-card" aria-labelledby="signin-heading">
-    <header class="signin-heading">
-      <img class="signin-mark" src="./assets/library-mark.svg?v=3" width="42" height="42" alt="">
-      <h1 id="signin-heading">登录我的提示词库</h1>
-    </header>
-    <form method="post" action="./signin">
-      <div class="signin-field">
-        <label for="username">用户名</label>
-        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="200" required>
-      </div>
-      <div class="signin-field">
-        <label for="password">密码</label>
-        <div class="password-field">
-          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="512" required>
-          <button type="button" id="toggle-password" aria-controls="password" aria-pressed="false" hidden>显示</button>
-        </div>
-      </div>
-      <p id="signin-error" role="alert" hidden></p>
-      <button class="signin-submit" type="submit">登录</button>
-    </form>
-  </main>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#17181c" media="(prefers-color-scheme: dark)" />
+    <title>登录 · 我的提示词库</title>
+    <link rel="icon" href="./assets/library-mark.svg" type="image/svg+xml" />
+    <link rel="icon" href="./assets/library-icon-32.png" sizes="32x32" type="image/png" />
+    <script src="./assets/theme-init.js"></script>
+    <script type="module" crossorigin src="./assets/signin-BNtJMGpV.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/ui-CkX066Eb.js">
+    <link rel="stylesheet" crossorigin href="./assets/ui-DT8iloBI.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
 </html>

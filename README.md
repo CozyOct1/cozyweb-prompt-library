@@ -2,19 +2,33 @@
 
 面向个人的自托管提示词库。集中管理 Prompt、Skill 和 MCP 安装提示词，用标签和搜索找到条目，填好变量后直接复制。
 
+前端为 **HeroUI v3 + React 19 + Tailwind CSS v4（Vite）** 单页应用，后端为 FastAPI + SQLite。界面支持明暗主题、键盘快捷键、桌面/移动双栏布局，以及草稿恢复和编辑冲突处理。
+
 [访问站点](https://prompts.cozyweb.cloud/) · [图像处理服务](image-worker/README.md)
 
 ## 快速开始
 
-需要 Python 3.12。在仓库根目录创建环境并启动应用。
+需要 Python 3.12、Node.js 20+ 与 npm。前端构建产物输出到 `web/`，后端直接托管该目录。
 
 ```bash
+cd frontend
+npm ci
+npm run build
+cd ..
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8787
 ```
 
 打开 [本机提示词库](http://127.0.0.1:8787/)。首次打开是空库，新建记录后立即写入 `.data/library.sqlite3`。可运行 `curl -fsS http://127.0.0.1:8787/healthz` 检查服务。
+
+前端开发时可用 Vite 热更新，`VITE_API_TARGET` 指向正在运行的后端。
+
+```bash
+cd frontend
+npm run dev
+# 默认代理到 http://127.0.0.1:8787；可用 VITE_API_TARGET 覆盖
+```
 
 ## 使用说明
 
@@ -67,6 +81,12 @@ chmod 600 .env
 # 编辑 .env，确认账号并填写密码
 docker compose up -d --build --wait
 curl --fail http://127.0.0.1:8787/healthz
+```
+
+国内服务器访问 PyPI 不稳定时，可在 `.env` 设置镜像后重建，镜像地址也作为构建参数传给容器：
+
+```bash
+PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple
 ```
 
 升级前先保留旧版完整 SQLite 快照，配置 `PROMPT_LIBRARY_MEDIA_DIR` 指向原图目录。首次启动校验并写入原图文件，随后更新数据库索引并压缩旧库。升级时，服务为每个条目保留当前内容，并清理旧记录及只被旧记录引用的图片。从服务快照恢复时需要同时还原数据库和对应的原图目录。
@@ -137,13 +157,16 @@ RESTORE
 
 ## 项目结构
 
-项目采用原生 HTML、CSS、JavaScript、FastAPI 和 SQLite。
+后端采用 FastAPI 和 SQLite；前端采用 HeroUI v3、React 19、Tailwind CSS v4 和 Vite，构建产物输出到 `web/`。
 
 | 路径 | 用途 |
 | --- | --- |
 | `app.py`、`auth.py`、`media.py` | 应用、账号验证与图库 |
-| `web/` | 浏览器界面 |
+| `frontend/` | HeroUI v3 + React 前端源码（Vite） |
+| `web/` | 前端构建产物，由 `npm run build` 生成 |
 | [`image-worker/`](image-worker/README.md) | 处理上传图片的内网服务 |
 | `backup.py`、`ops/` | 数据库与原图快照及定时任务 |
+
+修改前端后运行 `cd frontend && npm run build`，`web/` 会自动更新。不要直接编辑 `web/` 中的哈希化资源。
 
 检索、编辑及变量填充流程参考 [AI Gist](https://www.getaigist.com/)，界面和业务代码为本项目实现。

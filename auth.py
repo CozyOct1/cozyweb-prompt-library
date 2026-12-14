@@ -32,6 +32,11 @@ PUBLIC_ASSETS = {
 }
 
 
+def is_public_asset(path: str) -> bool:
+    # Vite emits hashed JS/CSS under /assets; they contain no private data.
+    return path in PUBLIC_ASSETS or path.startswith("/assets/")
+
+
 class LibrarySession:
     def __init__(self, user: str, password: str, base_path: str):
         if bool(user) != bool(password):
@@ -185,14 +190,14 @@ class LibraryAccess:
         form = path in {"/signin", "/signout"}
 
         async def private_send(message):
-            if message["type"] == "http.response.start" and path not in PUBLIC_ASSETS:
+            if message["type"] == "http.response.start" and not is_public_asset(path):
                 response_headers = MutableHeaders(scope=message)
                 response_headers["Cache-Control"] = "no-store"
                 response_headers["Referrer-Policy"] = "same-origin"
             await send(message)
 
         safe_method = method in {"GET", "HEAD"}
-        public = path == "/healthz" or form or (safe_method and path in PUBLIC_ASSETS)
+        public = path == "/healthz" or form or (safe_method and is_public_asset(path))
         token = self.session.session_token(headers) if self.session.required and not public else None
         if self.session.required and not public and token is None:
             html = "text/html" in headers.get("accept", "").casefold()

@@ -1,6 +1,9 @@
 services:
   prompt-library:
-    build: .
+    build:
+      context: .
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
     init: true
     restart: unless-stopped
     env_file: ${PROMPT_LIBRARY_IMAGE_ENV_FILE:-./image-worker/.env}
