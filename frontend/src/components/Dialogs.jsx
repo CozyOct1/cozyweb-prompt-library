@@ -2,14 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertDialog,
   Button,
-  Chip,
   Description,
   Input,
   Kbd,
   Label,
-  ListBox,
   Modal,
-  Select,
   Spinner,
   TextArea,
   TextField,
@@ -23,12 +20,28 @@ import {
   shortcutPrefix,
   types,
 } from "../lib.js";
-import { CloseIcon, MergeIcon, RestoreIcon, TrashIcon } from "../icons.jsx";
-import { CopyButton, TypeChip } from "./ui.jsx";
+import {
+  CloseIcon,
+  KeyboardIcon,
+  MergeIcon,
+  RefreshIcon,
+  RestoreIcon,
+  SignOutIcon,
+  TagIcon,
+  TrashIcon,
+} from "../icons.jsx";
+import { CopyButton, SpinnerBlock, TypeChip, TypeMark } from "./ui.jsx";
 
 function CloseButton({ label, onPress }) {
   return (
-    <Button isIconOnly aria-label={label} size="sm" variant="ghost" onPress={onPress}>
+    <Button
+      isIconOnly
+      aria-label={label}
+      className="pl-dialog-close"
+      size="sm"
+      variant="ghost"
+      onPress={onPress}
+    >
       <CloseIcon size={18} />
     </Button>
   );
@@ -45,7 +58,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel, destructive,
               <AlertDialog.Heading>{title}</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
-              <p className="text-sm text-muted">{message}</p>
+              <p className="pl-dialog-message">{message}</p>
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button variant="tertiary" onPress={onCancel}>
@@ -62,30 +75,95 @@ export function ConfirmDialog({ open, title, message, confirmLabel, destructive,
   );
 }
 
+export function ManageDialog({ open, onClose, onAction }) {
+  const actions = [
+    { id: "tags", label: "管理标签", desc: "重命名或合并已有标签", icon: TagIcon },
+    { id: "trash", label: "回收站", desc: "恢复或永久删除已删除条目", icon: TrashIcon },
+    { id: "refresh", label: "刷新列表", desc: "重新读取服务器上的最新条目", icon: RefreshIcon },
+    { id: "shortcuts", label: "键盘快捷键", desc: "查看搜索、切换与保存快捷键", icon: KeyboardIcon },
+  ];
+  return (
+    <Modal>
+      <Modal.Backdrop isOpen={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
+        <Modal.Container placement="center" size="sm">
+          <Modal.Dialog>
+            <Modal.Header className="flex-row items-start justify-between gap-3">
+              <div>
+                <Modal.Heading>资料库管理</Modal.Heading>
+                <p className="pl-dialog-desc">整理标签、回收站与界面设置。</p>
+              </div>
+              <CloseButton label="关闭资料库管理" onPress={onClose} />
+            </Modal.Header>
+            <Modal.Body className="pl-dialog-body">
+              <div className="pl-manage-list">
+                {actions.map(({ id, label, desc, icon: Icon }) => (
+                  <button
+                    key={id}
+                    className="pl-manage-row"
+                    type="button"
+                    onClick={() => onAction(id)}
+                  >
+                    <span className="pl-manage-icon">
+                      <Icon size={17} />
+                    </span>
+                    <span className="pl-manage-text">
+                      <strong>{label}</strong>
+                      <span>{desc}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <div className="pl-dialog-divider" />
+              <button
+                className="pl-manage-row pl-manage-row--danger"
+                type="button"
+                onClick={() => onAction("signout")}
+              >
+                <span className="pl-manage-icon">
+                  <SignOutIcon size={17} />
+                </span>
+                <span className="pl-manage-text">
+                  <strong>退出登录</strong>
+                  <span>结束当前会话，返回登录页</span>
+                </span>
+              </button>
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
+  );
+}
+
 export function TrashDialog({ open, onClose, onChanged, requestConfirm, notify }) {
   const [entries, setEntries] = useState([]);
   const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
 
   const loadTrash = async () => {
     const current = ++generation.current;
-    setStatus("正在加载…");
+    setLoading(true);
     try {
       const result = await request("/api/trash");
       if (generation.current !== current || !open) return;
       setEntries(result.entries);
-      setStatus(result.entries.length ? "" : "回收站为空。");
+      setStatus("");
     } catch (error) {
       if (generation.current === current && open) setStatus(errorMessage(error));
+    } finally {
+      if (generation.current === current && open) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (open) loadTrash();
     else {
+      generation.current += 1;
       setEntries([]);
       setStatus("");
+      setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -124,39 +202,45 @@ export function TrashDialog({ open, onClose, onChanged, requestConfirm, notify }
       <Modal.Backdrop isOpen={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
         <Modal.Container placement="center" size="md">
           <Modal.Dialog>
-            <Modal.Header className="flex-row items-center justify-between gap-3">
+            <Modal.Header className="flex-row items-start justify-between gap-3">
               <div>
                 <Modal.Heading>回收站</Modal.Heading>
-                <p className="mt-0.5 text-xs text-muted">可恢复已删除的条目。</p>
+                <p className="pl-dialog-desc">恢复误删条目，或永久清除。</p>
               </div>
               <CloseButton label="关闭回收站" onPress={onClose} />
             </Modal.Header>
-            <Modal.Body className="space-y-2">
-              <p aria-live="polite" className="min-h-4 text-xs text-muted">
-                {status}
-              </p>
-              {entries.length ? (
-                <ul className="space-y-2">
+            <Modal.Body className="pl-dialog-body">
+              {status ? (
+                <p aria-live="polite" className="pl-dialog-status">
+                  {status}
+                </p>
+              ) : null}
+              {loading && !entries.length ? (
+                <SpinnerBlock label="正在读取回收站…" />
+              ) : entries.length ? (
+                <ul className="pl-dialog-list">
                   {entries.map((entry) => (
-                    <li
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-separator bg-surface-secondary/40 p-3"
-                      key={entry.id}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{entry.title}</p>
-                        <p className="text-xs text-muted">
-                          {types[entry.type] || entry.type}
-                          {formatDate(entry.deleted_at) ? ` · ${formatDate(entry.deleted_at)}` : ""}
-                        </p>
+                    <li className="pl-dialog-row" key={entry.id}>
+                      <div className="pl-dialog-row-main">
+                        <TypeMark size={30} type={entry.type} />
+                        <div className="min-w-0">
+                          <p className="pl-dialog-row-title">{entry.title}</p>
+                          <p className="pl-dialog-row-meta">
+                            <span translate="no">{types[entry.type] || entry.type}</span>
+                            {formatDate(entry.deleted_at) ? (
+                              <span>删除于 {formatDate(entry.deleted_at)}</span>
+                            ) : null}
+                          </p>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="pl-dialog-row-actions">
                         <Button
                           isDisabled={busy}
                           size="sm"
                           variant="secondary"
                           onPress={() => changeEntry(entry, false)}
                         >
-                          <RestoreIcon size={15} />
+                          <RestoreIcon size={14} />
                           恢复
                         </Button>
                         <Button
@@ -171,10 +255,13 @@ export function TrashDialog({ open, onClose, onChanged, requestConfirm, notify }
                     </li>
                   ))}
                 </ul>
-              ) : !status || status === "回收站为空。" ? (
-                <div className="grid place-items-center gap-2 py-10 text-center text-sm text-muted">
-                  <TrashIcon size={22} />
-                  回收站为空
+              ) : !status ? (
+                <div className="pl-dialog-empty">
+                  <span className="pl-dialog-empty-icon">
+                    <TrashIcon size={22} />
+                  </span>
+                  <p className="pl-dialog-empty-title">回收站为空</p>
+                  <p className="pl-dialog-empty-desc">删除的条目会先放在这里，可随时恢复。</p>
                 </div>
               ) : null}
             </Modal.Body>
@@ -196,9 +283,19 @@ export function TagsDialog({ entries, open, onClose, onRenamed, requestConfirm, 
     if (!open) return;
     setSource(tags[0]?.[0] || "");
     setTarget("");
-    setStatus(tags.length ? "" : "有条目使用标签后，即可在这里管理。");
+    setStatus("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (!tags.length) {
+      if (source) setSource("");
+      return;
+    }
+    if (!tags.some(([key]) => key === source)) setSource(tags[0][0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, entries, source]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -233,6 +330,7 @@ export function TagsDialog({ entries, open, onClose, onRenamed, requestConfirm, 
       });
       await onRenamed();
       setTarget("");
+      setSource(normalized(to));
       setStatus(`已更新 ${result.updated} 条记录。`);
       notify?.(`已更新 ${result.updated} 条记录`);
     } catch (error) {
@@ -247,63 +345,83 @@ export function TagsDialog({ entries, open, onClose, onRenamed, requestConfirm, 
       <Modal.Backdrop isOpen={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
         <Modal.Container placement="center" size="sm">
           <Modal.Dialog>
-            <Modal.Header className="flex-row items-center justify-between gap-3">
+            <Modal.Header className="flex-row items-start justify-between gap-3">
               <div>
                 <Modal.Heading>管理标签</Modal.Heading>
-                <p className="mt-0.5 text-xs text-muted">输入一个已有标签可以合并。</p>
+                <p className="pl-dialog-desc">选择一个已有标签，重命名或合并为新名称。</p>
               </div>
               <CloseButton label="关闭标签管理" onPress={onClose} />
             </Modal.Header>
-            <form onSubmit={submit}>
-              <Modal.Body className="space-y-3">
-                <Select
-                  aria-label="当前标签"
-                  className="w-full"
-                  isDisabled={busy || !tags.length}
-                  placeholder="选择标签"
-                  value={source || null}
-                  variant="secondary"
-                  onChange={(key) => setSource(String(key))}
-                >
-                  <Label>当前标签</Label>
-                  <Select.Trigger>
-                    <Select.Value />
-                    <Select.Indicator />
-                  </Select.Trigger>
-                  <Select.Popover>
-                    <ListBox>
+            {tags.length ? (
+              <form onSubmit={submit}>
+                <Modal.Body className="pl-dialog-body">
+                  <div>
+                    <p className="pl-eyebrow" id="tag-picker-label">
+                      Current Tag · 当前标签
+                    </p>
+                    <div
+                      aria-labelledby="tag-picker-label"
+                      className="pl-tag-picker"
+                      role="radiogroup"
+                    >
                       {tags.map(([key, label]) => (
-                        <ListBox.Item id={key} key={key} textValue={label}>
-                          {label}
-                          <ListBox.ItemIndicator />
-                        </ListBox.Item>
+                        <button
+                          key={key}
+                          aria-checked={source === key}
+                          className="pl-tag pl-tag--picker"
+                          disabled={busy}
+                          role="radio"
+                          type="button"
+                          onClick={() => setSource(key)}
+                        >
+                          #{label}
+                        </button>
                       ))}
-                    </ListBox>
-                  </Select.Popover>
-                </Select>
-                <TextField
-                  className="w-full"
-                  isDisabled={busy || !tags.length}
-                  isRequired
-                  value={target}
-                  variant="secondary"
-                  onChange={setTarget}
-                >
-                  <Label>新名称</Label>
-                  <Input maxLength={40} placeholder="输入新的标签名称" />
-                  <Description>最多 40 个字符，不能包含逗号、顿号或换行。</Description>
-                </TextField>
-                <p aria-live="polite" className="min-h-4 text-xs text-muted">
-                  {status}
-                </p>
+                    </div>
+                  </div>
+                  <TextField
+                    className="w-full"
+                    isDisabled={busy}
+                    isRequired
+                    value={target}
+                    variant="secondary"
+                    onChange={(value) => {
+                      setTarget(value);
+                      setStatus("");
+                    }}
+                  >
+                    <Label>新名称</Label>
+                    <Input maxLength={40} placeholder="输入新的标签名称" />
+                    <Description>最多 40 个字符，不能包含逗号、顿号或换行。</Description>
+                  </TextField>
+                  {status ? (
+                    <p
+                      aria-live="polite"
+                      className="pl-dialog-status"
+                      data-state={status.startsWith("已更新") ? "ok" : undefined}
+                    >
+                      {status}
+                    </p>
+                  ) : null}
+                </Modal.Body>
+                <Modal.Footer className="justify-end">
+                  <Button isDisabled={busy || !tags.length} isPending={busy} type="submit">
+                    <MergeIcon size={15} />
+                    更新标签
+                  </Button>
+                </Modal.Footer>
+              </form>
+            ) : (
+              <Modal.Body className="pl-dialog-body">
+                <div className="pl-dialog-empty">
+                  <span className="pl-dialog-empty-icon">
+                    <TagIcon size={22} />
+                  </span>
+                  <p className="pl-dialog-empty-title">还没有标签</p>
+                  <p className="pl-dialog-empty-desc">给条目加上标签后，可在这里重命名或合并。</p>
+                </div>
               </Modal.Body>
-              <Modal.Footer>
-                <Button isDisabled={busy || !tags.length} isPending={busy} type="submit">
-                  <MergeIcon size={15} />
-                  更新标签
-                </Button>
-              </Modal.Footer>
-            </form>
+            )}
           </Modal.Dialog>
         </Modal.Container>
       </Modal.Backdrop>
@@ -331,15 +449,18 @@ export function ShortcutsDialog({ open, onClose }) {
       <Modal.Backdrop isOpen={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
         <Modal.Container placement="center" size="sm">
           <Modal.Dialog>
-            <Modal.Header className="flex-row items-center justify-between gap-3">
-              <Modal.Heading>键盘快捷键</Modal.Heading>
+            <Modal.Header className="flex-row items-start justify-between gap-3">
+              <div>
+                <Modal.Heading>键盘快捷键</Modal.Heading>
+                <p className="pl-dialog-desc">在资料库页面中直接使用。</p>
+              </div>
               <CloseButton label="关闭键盘快捷键" onPress={onClose} />
             </Modal.Header>
-            <Modal.Body>
-              <dl className="divide-y divide-separator">
+            <Modal.Body className="pl-dialog-body">
+              <dl className="pl-shortcut-list">
                 {rows.map(([label, keys]) => (
-                  <div className="flex items-center justify-between gap-3 py-2.5" key={label}>
-                    <dt className="text-sm">{label}</dt>
+                  <div className="pl-shortcut-row" key={label}>
+                    <dt>{label}</dt>
                     <dd>{keys}</dd>
                   </div>
                 ))}
@@ -363,23 +484,23 @@ export function ExampleDialog({ open, onClose, onManualCopy, notify }) {
       <Modal.Backdrop isOpen={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
         <Modal.Container placement="center" size="md">
           <Modal.Dialog>
-            <Modal.Header className="flex-row items-center justify-between gap-3">
+            <Modal.Header className="flex-row items-start justify-between gap-3">
               <div>
                 <Modal.Heading>示例模板</Modal.Heading>
-                <p className="mt-0.5 text-xs text-muted">填入一个主题，预览再复制。</p>
+                <p className="pl-dialog-desc">填入一个主题，预览后再复制。</p>
               </div>
               <CloseButton label="关闭示例" onPress={onClose} />
             </Modal.Header>
-            <Modal.Body className="space-y-3">
+            <Modal.Body className="pl-dialog-body">
               <TextField className="w-full" value={subject} variant="secondary" onChange={setSubject}>
                 <Label>主题</Label>
                 <Input autoComplete="off" />
               </TextField>
-              <pre className="prompt-body rounded-xl bg-surface-secondary/60 p-4 text-sm" tabIndex={0}>
+              <pre className="prompt-body pl-dialog-pre" tabIndex={0}>
                 {preview}
               </pre>
             </Modal.Body>
-            <Modal.Footer>
+            <Modal.Footer className="justify-end">
               <CopyButton
                 label="复制示例"
                 size="md"
@@ -406,41 +527,49 @@ export function SummaryDialog({ entry, open, onClose, onToggleTag }) {
               <Modal.Header className="flex-row items-start justify-between gap-3">
                 <div className="min-w-0">
                   <Modal.Heading className="truncate">{entry.title}</Modal.Heading>
-                  <div className="mt-1.5 flex items-center gap-2">
+                  <div className="pl-dialog-meta">
                     <TypeChip type={entry.type} />
                     {entry.updated_at ? (
-                      <span className="text-xs text-muted">更新于 {formatDate(entry.updated_at)}</span>
+                      <span>更新于 {formatDate(entry.updated_at)}</span>
                     ) : null}
                   </div>
                 </div>
                 <CloseButton label="关闭条目信息" onPress={onClose} />
               </Modal.Header>
-              <Modal.Body className="space-y-3">
-                {entry.purpose ? <p className="text-sm leading-6 text-muted">{entry.purpose}</p> : null}
+              <Modal.Body className="pl-dialog-body">
+                {entry.purpose ? (
+                  <section className="pl-dialog-section">
+                    <p className="pl-eyebrow">Purpose · 作用</p>
+                    <p className="pl-dialog-purpose">{entry.purpose}</p>
+                  </section>
+                ) : null}
                 {entry.tags.length ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {entry.tags.map((tag) => (
-                      <Button
-                        className="h-auto rounded-full px-0.5 py-0"
-                        key={tag}
-                        size="sm"
-                        variant="ghost"
-                        onPress={() => {
-                          onToggleTag(tag);
-                          onClose();
-                        }}
-                      >
-                        <Chip size="sm" variant="soft">
-                          <Chip.Label>#{tag}</Chip.Label>
-                        </Chip>
-                      </Button>
-                    ))}
-                  </div>
+                  <section className="pl-dialog-section">
+                    <p className="pl-eyebrow">Tags · 标签</p>
+                    <div className="pl-tag-row">
+                      {entry.tags.map((tag) => (
+                        <button
+                          className="pl-tag"
+                          key={tag}
+                          type="button"
+                          onClick={() => {
+                            onToggleTag(tag);
+                            onClose();
+                          }}
+                        >
+                          #{tag}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
                 ) : null}
                 {entry.images?.length ? (
-                  <div className="rounded-lg bg-surface-secondary/60 p-3 text-xs text-muted">
-                    示例图片：{entry.images.map((image) => image.model || "未标注模型").join("、")}
-                  </div>
+                  <section className="pl-dialog-section">
+                    <p className="pl-eyebrow">Images · 示例图模型</p>
+                    <p className="pl-dialog-note">
+                      {entry.images.map((image) => image.model || "未标注模型").join("、")}
+                    </p>
+                  </section>
                 ) : null}
               </Modal.Body>
             </>
@@ -499,17 +628,17 @@ export function ImageViewer({ viewer, onClose }) {
       <Modal.Backdrop isOpen={Boolean(viewer)} variant="blur" onOpenChange={(next) => (!next ? onClose() : undefined)}>
         <Modal.Container placement="center" size="cover">
           <Modal.Dialog className="sm:max-w-5xl">
-            <Modal.Header className="flex-row items-center justify-between gap-3">
+            <Modal.Header className="flex-row items-start justify-between gap-3">
               <div className="min-w-0">
                 <Modal.Heading className="truncate">
                   {label} {(viewer?.index ?? 0) + 1}
                 </Modal.Heading>
-                <p className="truncate text-xs text-muted">{model}</p>
+                <p className="pl-dialog-desc truncate">{model}</p>
               </div>
               <CloseButton label="关闭大图" onPress={onClose} />
             </Modal.Header>
-            <Modal.Body className="min-h-[40vh] items-center justify-center">
-              <p aria-live="polite" className="flex items-center gap-2 text-sm text-muted">
+            <Modal.Body className="pl-dialog-body min-h-[40vh] items-center justify-center">
+              <p aria-live="polite" className="pl-viewer-status">
                 {status ? (
                   <>
                     {url ? null : <Spinner color="current" size="sm" />}
@@ -520,7 +649,7 @@ export function ImageViewer({ viewer, onClose }) {
               {url ? (
                 <img
                   alt={`${viewer?.title || "条目"}的${label}`}
-                  className="max-h-[72vh] w-auto max-w-full rounded-xl object-contain"
+                  className="pl-viewer-image"
                   src={url}
                 />
               ) : null}
@@ -547,14 +676,17 @@ export function ManualCopyDialog({ text, open, onClose }) {
       <Modal.Backdrop isOpen={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
         <Modal.Container placement="center" size="sm">
           <Modal.Dialog>
-            <Modal.Header className="flex-row items-center justify-between gap-3">
-              <Modal.Heading>手动复制</Modal.Heading>
+            <Modal.Header className="flex-row items-start justify-between gap-3">
+              <div>
+                <Modal.Heading>手动复制</Modal.Heading>
+                <p className="pl-dialog-desc">浏览器无法自动复制，请复制以下选中的内容。</p>
+              </div>
               <CloseButton label="关闭复制" onPress={onClose} />
             </Modal.Header>
-            <Modal.Body>
+            <Modal.Body className="pl-dialog-body">
               <TextField className="w-full" isReadOnly value={text} variant="secondary">
-                <Label>浏览器无法自动复制，请复制以下选中的内容。</Label>
-                <TextArea className="prompt-body" ref={areaRef} rows={8} spellCheck={false} />
+                <Label className="sr-only">待复制内容</Label>
+                <TextArea className="prompt-body pl-manual-copy" ref={areaRef} rows={8} spellCheck={false} />
               </TextField>
             </Modal.Body>
           </Modal.Dialog>

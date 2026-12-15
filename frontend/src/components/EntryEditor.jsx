@@ -8,9 +8,7 @@ import {
   FieldError,
   Input,
   Label,
-  ListBox,
   Modal,
-  Select,
   TextArea,
   TextField,
 } from "@heroui/react";
@@ -664,7 +662,7 @@ export default function EntryEditor({
                   </Card>
                 ) : null}
 
-                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_228px]">
                   <TextField
                     isRequired
                     className="min-w-0"
@@ -679,35 +677,38 @@ export default function EntryEditor({
                     <Label>标题</Label>
                     <Input maxLength={200} placeholder="例如：论文摘要润色" ref={titleRef} />
                   </TextField>
-                  <Select
-                    aria-label="类型"
-                    className="w-full"
-                    isDisabled={busy}
-                    value={type}
-                    variant="secondary"
-                    onChange={(key) => {
-                      const next = String(key);
-                      setType(next);
-                      if (next !== "prompt") setTextToImage(false);
-                    }}
-                  >
-                    <Label>类型</Label>
-                    <Select.Trigger>
-                      <Select.Value />
-                      <Select.Indicator />
-                    </Select.Trigger>
-                    <Select.Popover>
-                      <ListBox>
-                        {Object.entries(types).map(([value, label]) => (
-                          <ListBox.Item id={value} key={value} textValue={label}>
-                            <TypeGlyph size={15} type={value} />
-                            {label}
-                            <ListBox.ItemIndicator />
-                          </ListBox.Item>
-                        ))}
-                      </ListBox>
-                    </Select.Popover>
-                  </Select>
+                  <div className="min-w-0">
+                    <span className="pl-field-label" id="editor-type-label">
+                      类型
+                    </span>
+                    <div
+                      aria-labelledby="editor-type-label"
+                      className="pl-segmented pl-segmented--type"
+                      role="radiogroup"
+                    >
+                      {Object.entries(types).map(([value, label]) => (
+                        <label
+                          key={value}
+                          className={`pl-segment pl-segment--radio ${type === value ? "is-selected" : ""}`}
+                        >
+                          <input
+                            checked={type === value}
+                            disabled={busy}
+                            name="entry-type"
+                            type="radio"
+                            value={value}
+                            onChange={() => {
+                              setType(value);
+                              setFormError("");
+                              if (value !== "prompt") setTextToImage(false);
+                            }}
+                          />
+                          <TypeGlyph size={13} type={value} />
+                          <span>{label}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
                 <TextField className="min-w-0" isDisabled={busy} value={purpose} variant="secondary" onChange={setPurpose}>

@@ -1,8 +1,6 @@
 import {
   Button,
-  ListBox,
   SearchField,
-  Select,
   Skeleton,
 } from "@heroui/react";
 import {
@@ -108,10 +106,13 @@ export default function Library({
 }) {
   const hasPinned = entries.some((entry) => entry.pinned_at);
   const filtersActive = Boolean(search) || tagFilters.size > 0 || pinOnly;
-  const availableTags = tags.filter(([key]) => !tagFilters.has(key));
-  const selectedTags = tags.filter(([key]) => tagFilters.has(key));
   const emptyLibrary = !loading && !loadError && categoryCount === 0 && !search.trim() && !tagFilters.size;
   const pinnedCount = visible.filter((entry) => entry.pinned_at).length;
+  const sortOptions = [
+    { id: "recent", label: "最近更新" },
+    { id: "oldest", label: "最早更新" },
+    { id: "title", label: "按标题" },
+  ];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -136,66 +137,24 @@ export default function Library({
         </div>
 
         <div className="pl-toolbar-controls">
-          <Select
-            aria-label="排序"
-            className="pl-sort-select"
-            value={sort}
-            variant="secondary"
-            onChange={(key) => onSort(String(key))}
-          >
-            <Select.Trigger>
-              <Select.Value />
-              <Select.Indicator />
-            </Select.Trigger>
-            <Select.Popover>
-              <ListBox>
-                <ListBox.Item id="recent" textValue="最近更新">
-                  最近更新
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-                <ListBox.Item id="oldest" textValue="最早更新">
-                  最早更新
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-                <ListBox.Item id="title" textValue="按标题">
-                  按标题
-                  <ListBox.ItemIndicator />
-                </ListBox.Item>
-              </ListBox>
-            </Select.Popover>
-          </Select>
-
-          {tags.length ? (
-            <Select
-              aria-label="按标签筛选"
-              className="pl-tag-select"
-              isDisabled={!availableTags.length}
-              placeholder="添加标签"
-              value={null}
-              variant="secondary"
-              onChange={(key) => key && onToggleTag(String(key))}
-            >
-              <Select.Trigger>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  {availableTags.map(([key, label]) => (
-                    <ListBox.Item id={key} key={key} textValue={label}>
-                      #{label}
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  ))}
-                </ListBox>
-              </Select.Popover>
-            </Select>
-          ) : null}
+          <div aria-label="排序" className="pl-segmented" role="group">
+            {sortOptions.map((option) => (
+              <button
+                key={option.id}
+                aria-pressed={sort === option.id}
+                className="pl-segment"
+                type="button"
+                onClick={() => onSort(option.id)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
 
           {hasPinned || pinOnly ? (
             <Button
               aria-pressed={pinOnly}
-              className="pl-filter-btn"
+              className="pl-filter-btn pl-pin-toggle"
               size="sm"
               variant={pinOnly ? "secondary" : "ghost"}
               onPress={onTogglePinOnly}
@@ -209,7 +168,7 @@ export default function Library({
           {filtersActive ? (
             <Button
               aria-label="清除筛选"
-              className="pl-icon-btn"
+              className="pl-icon-btn pl-clear-btn"
               isIconOnly
               size="sm"
               variant="ghost"
@@ -219,9 +178,25 @@ export default function Library({
             </Button>
           ) : null}
         </div>
+
+        {tags.length ? (
+          <div aria-label="按标签筛选" className="pl-tag-bar" role="group">
+            {tags.map(([key, label]) => (
+              <button
+                key={key}
+                aria-pressed={tagFilters.has(key)}
+                className="pl-tag pl-tag--filter"
+                type="button"
+                onClick={() => onToggleTag(key)}
+              >
+                #{label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
 
-          <div className="pl-list-head">
+      <div className="pl-list-head">
             <h2 className="pl-list-title" id="scope-title">
               {(types[type] || type) + " 条目"}
             </h2>
@@ -232,22 +207,6 @@ export default function Library({
                   ? `共 ${visible.length} 条记录`
                   : `${visible.length} / ${categoryCount} 条记录`}
             </span>
-            {selectedTags.length ? (
-              <div className="pl-filter-tags">
-                {selectedTags.map(([key, label]) => (
-                  <button
-                    key={key}
-                    aria-label={`移除筛选标签「${label}」`}
-                    className="pl-filter-chip"
-                    type="button"
-                    onClick={() => onToggleTag(key)}
-                  >
-                    #{label}
-                    <CloseIcon size={10} />
-                  </button>
-                ))}
-              </div>
-            ) : null}
           </div>
 
           <div className="pl-list-scroll">

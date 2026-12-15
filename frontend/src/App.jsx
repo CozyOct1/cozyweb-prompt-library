@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Button,
-  Dropdown,
-  Label,
-  Separator,
-  Toast,
-  toast,
-} from "@heroui/react";
+import { Button, Toast, toast } from "@heroui/react";
 import { request, errorMessage } from "./api.js";
 import {
   entryIdFromHash,
@@ -15,7 +8,7 @@ import {
   readStoredDraft,
   types,
 } from "./lib.js";
-import { GridIcon, KeyboardIcon, McpIcon, MoreIcon, PlusIcon, PromptIcon, RefreshIcon, SignOutIcon, SkillIcon, TagIcon, TrashIcon } from "./icons.jsx";
+import { GridIcon, McpIcon, MoreIcon, PlusIcon, PromptIcon, SkillIcon } from "./icons.jsx";
 import { ThemeToggle } from "./components/ui.jsx";
 import Overview from "./components/Overview.jsx";
 import Library from "./components/Library.jsx";
@@ -24,6 +17,7 @@ import {
   ConfirmDialog,
   ExampleDialog,
   ImageViewer,
+  ManageDialog,
   ManualCopyDialog,
   ShortcutsDialog,
   SummaryDialog,
@@ -581,37 +575,16 @@ export default function App() {
 
           <div className="pl-topbar-actions">
             <ThemeToggle />
-            <Dropdown>
-              <Button aria-label="资料库管理" className="pl-ghost-btn" size="sm" variant="ghost">
-                <MoreIcon size={17} />
-                <span className="hidden sm:inline">管理</span>
-              </Button>
-              <Dropdown.Popover>
-                <Dropdown.Menu onAction={onManageAction}>
-                  <Dropdown.Item id="tags" textValue="管理标签">
-                    <TagIcon size={16} />
-                    <Label>管理标签</Label>
-                  </Dropdown.Item>
-                  <Dropdown.Item id="trash" textValue="回收站">
-                    <TrashIcon size={16} />
-                    <Label>回收站</Label>
-                  </Dropdown.Item>
-                  <Dropdown.Item id="refresh" textValue="刷新列表">
-                    <RefreshIcon size={16} />
-                    <Label>刷新列表</Label>
-                  </Dropdown.Item>
-                  <Dropdown.Item id="shortcuts" textValue="键盘快捷键">
-                    <KeyboardIcon size={16} />
-                    <Label>键盘快捷键</Label>
-                  </Dropdown.Item>
-                  <Separator />
-                  <Dropdown.Item id="signout" textValue="退出登录" variant="danger">
-                    <SignOutIcon size={16} />
-                    <Label>退出登录</Label>
-                  </Dropdown.Item>
-                </Dropdown.Menu>
-              </Dropdown.Popover>
-            </Dropdown>
+            <Button
+              aria-label="资料库管理"
+              className="pl-ghost-btn"
+              size="sm"
+              variant="ghost"
+              onPress={() => setTool("manage")}
+            >
+              <MoreIcon size={17} />
+              <span className="hidden sm:inline">管理</span>
+            </Button>
             <Button
               className="pl-new-btn"
               isDisabled={newEntryDisabled}
@@ -758,6 +731,14 @@ export default function App() {
         onConfirm={() => resolveConfirm(true)}
       />
 
+      <ManageDialog
+        open={tool === "manage"}
+        onClose={() => setTool(null)}
+        onAction={(action) => {
+          setTool(null);
+          onManageAction(action);
+        }}
+      />
       <TrashDialog
         open={tool === "trash"}
         onClose={() => setTool(null)}
