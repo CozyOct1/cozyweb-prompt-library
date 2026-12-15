@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Tooltip } from "@heroui/react";
-import { CheckIcon, CopyIcon, MoonIcon, SunIcon } from "../icons.jsx";
+import {
+  CheckIcon,
+  CopyIcon,
+  McpIcon,
+  MoonIcon,
+  PromptIcon,
+  SkillIcon,
+  SunIcon,
+} from "../icons.jsx";
 import { copyText, types } from "../lib.js";
 
 export function TypeMark({ type, size = 34 }) {
@@ -12,30 +20,8 @@ export function TypeMark({ type, size = 34 }) {
 }
 
 export function TypeGlyph({ type, size = 18 }) {
-  const icons = {
-    prompt: <path d="M8 4H5v16h3M16 4h3v16h-3M10 12h4M12 10v4" />,
-    skill: (
-      <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5 8 4.5 8-4.5M12 12v9M8 5.25l8 4.5" />
-    ),
-    mcp: (
-      <path d="M10 13.9l4-3.8m-6.6 2-2 2a3.3 3.3 0 0 0 4.7 4.7l2-2m-.2-9.6 2-2a3.3 3.3 0 1 1 4.7 4.7l-2 2" />
-    ),
-  };
-  return (
-    <svg
-      aria-hidden="true"
-      fill="none"
-      height={size}
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="1.6"
-      viewBox="0 0 24 24"
-      width={size}
-    >
-      {icons[type] || icons.prompt}
-    </svg>
-  );
+  const Icon = { prompt: PromptIcon, skill: SkillIcon, mcp: McpIcon }[type] || PromptIcon;
+  return <Icon size={size} strokeWidth={1.6} />;
 }
 
 export function TypeChip({ type }) {
