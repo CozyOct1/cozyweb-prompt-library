@@ -4,10 +4,10 @@
   "start_url": "../",
   "scope": "../",
   "display": "standalone",
-  "background_color": "#f4f6f9",
-  "theme_color": "#f2f4f8",
+  "background_color": "#f0f0ea",
+  "theme_color": "#f0f0ea",
   "icons": [
-    {"src":"library-icon-192.png?v=3","sizes":"192x192","type":"image/png","purpose":"any"},
-    {"src":"library-icon-512.png?v=3","sizes":"512x512","type":"image/png","purpose":"any"}
+    {"src":"library-icon-192.png?v=4","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"library-icon-512.png?v=4","sizes":"512x512","type":"image/png","purpose":"any"}
   ]
 }
