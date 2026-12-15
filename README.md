@@ -6,6 +6,27 @@
 
 [访问站点](https://prompts.cozyweb.cloud/) · [图像处理服务](image-worker/README.md)
 
+## 架构
+
+```mermaid
+flowchart LR
+  B[浏览器<br/>HeroUI v3 SPA] --> A[FastAPI app.py]
+  A --> D[(SQLite 索引与缩略图)]
+  A --> M[(原图目录)]
+  A --> W[内网 image-worker<br/>校验 / 压缩 / 缩略图]
+```
+
+## 目录
+
+- [快速开始](#快速开始)
+- [使用说明](#使用说明)
+  - [条目与快捷键](#条目与快捷键)
+  - [示例图片](#示例图片)
+- [部署与维护](#部署与维护)
+  - [腾讯云服务器部署](#腾讯云服务器部署)
+  - [备份与恢复](#备份与恢复)
+- [项目结构](#项目结构)
+
 ## 快速开始
 
 需要 Python 3.12、Node.js 20+ 与 npm。前端构建产物输出到 `web/`，后端直接托管该目录。
@@ -66,6 +87,18 @@ PROMPT_LIBRARY_IMAGE_SERVICE_URL=http://127.0.0.1:8790 \
 ## 部署与维护
 
 本机开发绑定回环地址。需要登录时，将 `PROMPT_LIBRARY_USER` 和 `PROMPT_LIBRARY_PASSWORD` 一起设置，页面与业务 API 使用同一个账号密码。
+
+| 环境变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `PROMPT_LIBRARY_USER` / `PROMPT_LIBRARY_PASSWORD` | 未设置 | 同时设置后启用登录验证 |
+| `PROMPT_LIBRARY_PORT` | `8787` | Compose 发布到宿主机回环的端口 |
+| `PROMPT_LIBRARY_BASE_PATH` | `/` | 应用挂载路径 |
+| `PROMPT_LIBRARY_DB` | `.data/library.sqlite3` | 本地运行时的 SQLite 数据库路径 |
+| `PROMPT_LIBRARY_DATA_DIR` | `./data` | Compose 数据目录挂载 |
+| `PROMPT_LIBRARY_MEDIA_DIR` | `./media` | Compose 原图目录挂载 |
+| `PROMPT_LIBRARY_IMAGE_SERVICE_URL` | 空 | 内网图像服务地址，留空则不上传示例图片 |
+| `IMAGE_SERVICE_KEY` | 空 | 调用图像服务的共享密钥 |
+| `PIP_INDEX_URL` | 空 | 构建时 PyPI 镜像地址 |
 
 ### 腾讯云服务器部署
 
