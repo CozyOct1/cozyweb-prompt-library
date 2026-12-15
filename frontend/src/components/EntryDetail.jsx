@@ -21,29 +21,6 @@ import {
 } from "../lib.js";
 import { CopyButton, EmptyState, TypeChip, TypeMark } from "./ui.jsx";
 
-function SampleThumb({ item, index, entry, onViewImage, moreCount }) {
-  const path = thumbnailPath(item);
-  const [failed, onFail] = useReducer(() => true, false);
-  const model = item.model || "未标注模型";
-  return (
-    <button
-      aria-label={`查看示例图 ${index + 1} 的大图，${model}`}
-      className="pl-sample-thumb"
-      type="button"
-      onClick={() => onViewImage(item, entry.title, index)}
-    >
-      {path && !failed ? (
-        <img alt="" decoding="async" loading="lazy" src={path} onError={onFail} />
-      ) : (
-        <span aria-hidden="true" className="pl-sample-fallback">
-          <ImageIcon size={15} />
-        </span>
-      )}
-      {moreCount ? <span className="pl-sample-more">+{moreCount}</span> : null}
-    </button>
-  );
-}
-
 function Thumb({ item, index, entry, onViewImage }) {
   const path = thumbnailPath(item);
   const [failed, onFail] = useReducer(() => true, false);
@@ -177,27 +154,6 @@ export default function EntryDetail({
             </Button>
           ) : null}
         </div>
-
-        {imagesCount ? (
-          <div aria-label="示例图预览" className="pl-sample-strip">
-            <div className="pl-sample-strip-head">
-              <span className="pl-eyebrow">Samples · 示例图</span>
-              <span className="pl-sample-strip-count">{imagesCount} 张</span>
-            </div>
-            <div className="pl-sample-strip-track">
-              {images.slice(0, 5).map((item, index) => (
-                <SampleThumb
-                  key={`${item.image_id}-${index}`}
-                  entry={entry}
-                  index={index}
-                  item={item}
-                  moreCount={index === 4 && imagesCount > 5 ? imagesCount - 5 : 0}
-                  onViewImage={onViewImage}
-                />
-              ))}
-            </div>
-          </div>
-        ) : null}
       </header>
 
       <hr className="pl-hr" />
