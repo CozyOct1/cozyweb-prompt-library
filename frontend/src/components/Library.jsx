@@ -1,6 +1,5 @@
 import {
   Button,
-  Chip,
   ListBox,
   SearchField,
   Select,
@@ -10,24 +9,25 @@ import {
   CloseIcon,
   PinIcon,
   SearchIcon,
-  TagIcon,
 } from "../icons.jsx";
 import { formatShortDate, types } from "../lib.js";
 import { CopyButton, EmptyState, TypeMark } from "./ui.jsx";
 import EntryDetail, { DetailPlaceholder } from "./EntryDetail.jsx";
 
-function StatRow({ entry, index, visible, selected, onOpenEntry, onManualCopy, notify }) {
+function EntryRow({ entry, index, visible, selected, onOpenEntry, onManualCopy, notify }) {
   const pinned = Boolean(entry.pinned_at);
   return (
-    <li>
-      <div className="list-row" data-selected={entry.id === selected}>
-        <Button
+    <li className="pl-entry-item">
+      <div className="pl-entry-row" data-selected={entry.id === selected}>
+        <span aria-hidden="true" className="pl-row-index">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+        <button
           aria-current={entry.id === selected ? "true" : undefined}
-          className="h-auto min-w-0 justify-start rounded-[var(--radius)] px-3 py-2.5 text-left"
+          className="pl-row-main"
           data-entry-id={entry.id}
-          fullWidth
-          variant="ghost"
-          onPress={() => onOpenEntry(entry.id)}
+          type="button"
+          onClick={() => onOpenEntry(entry.id)}
           onKeyDown={(event) => {
             if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             const next = visible[index + (event.key === "ArrowUp" ? -1 : 1)];
@@ -36,33 +36,36 @@ function StatRow({ entry, index, visible, selected, onOpenEntry, onManualCopy, n
             onOpenEntry(next.id, { focus: true });
           }}
         >
-          <span className="flex min-w-0 flex-1 items-center gap-3">
-            <TypeMark size={34} type={entry.type} />
-            <span className="min-w-0 flex-1 space-y-0.5">
-              <span className="flex items-center gap-1.5">
-                <span className="truncate text-sm font-medium text-foreground">{entry.title}</span>
-                {pinned ? <PinIcon className="shrink-0 text-accent" filled size={13} /> : null}
-              </span>
-              {entry.purpose ? (
-                <span className="block truncate text-xs text-muted">{entry.purpose}</span>
+          <TypeMark size={30} type={entry.type} />
+          <span className="pl-row-body">
+            <span className="pl-row-title-line">
+              <span className="pl-row-title">{entry.title}</span>
+              {pinned ? (
+                <PinIcon className="shrink-0 text-[var(--pl-accent-ink)]" filled size={12} />
               ) : null}
-              <span className="block text-[11px] text-muted">{formatShortDate(entry.updated_at)}</span>
+            </span>
+            {entry.purpose ? <span className="pl-row-purpose">{entry.purpose}</span> : null}
+            <span className="pl-row-meta">
+              {entry.tags.slice(0, 2).map((tag) => (
+                <span className="pl-row-tag" key={tag}>
+                  #{tag}
+                </span>
+              ))}
+              {entry.updated_at ? <span>{formatShortDate(entry.updated_at)}</span> : null}
             </span>
           </span>
-        </Button>
-        <div className="flex items-center pe-1.5">
-          <CopyButton
-            ariaLabel={`复制：${entry.title}`}
-            className="rounded-lg"
-            iconOnly
-            label="复制"
-            size="sm"
-            text={entry.body}
-            variant="ghost"
-            onCopied={() => notify?.("已复制原文")}
-            onManual={onManualCopy}
-          />
-        </div>
+        </button>
+        <CopyButton
+          ariaLabel={`复制：${entry.title}`}
+          className="pl-row-copy"
+          iconOnly
+          label="复制"
+          size="sm"
+          text={entry.body}
+          variant="ghost"
+          onCopied={() => notify?.("已复制原文")}
+          onManual={onManualCopy}
+        />
       </div>
     </li>
   );
@@ -73,7 +76,6 @@ export default function Library({
   type,
   categoryCount,
   visible,
-  matches,
   tags,
   tagFilters,
   search,
@@ -85,13 +87,11 @@ export default function Library({
   onTogglePinOnly,
   onToggleTag,
   onClearFilters,
-  onClearSearch,
   loading,
   loadError,
   onRetry,
   selectedEntry,
   selectedId,
-  isMobile,
   mobileDetail,
   onOpenEntry,
   onBack,
@@ -111,11 +111,17 @@ export default function Library({
   const availableTags = tags.filter(([key]) => !tagFilters.has(key));
   const selectedTags = tags.filter(([key]) => tagFilters.has(key));
   const emptyLibrary = !loading && !loadError && categoryCount === 0 && !search.trim() && !tagFilters.size;
+  const pinnedCount = visible.filter((entry) => entry.pinned_at).length;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className={`${mobileDetail ? "hidden md:flex" : "flex"} flex-wrap items-center gap-2 border-b border-separator bg-background/55 px-3 py-2.5 md:px-4`}>
-        <div className="min-w-[170px] max-w-sm flex-1" ref={searchRef}>
+      <div className="pl-library-grid">
+        <section
+          aria-labelledby="scope-title"
+          className={`pl-list-panel ${mobileDetail ? "pl-mobile-hidden" : ""}`}
+        >
+      <div className="pl-toolbar">
+        <div className="pl-search" ref={searchRef}>
           <SearchField aria-label="搜索条目" value={search} variant="secondary" onChange={onSearch}>
             <SearchField.Group>
               <SearchField.SearchIcon />
@@ -129,8 +135,14 @@ export default function Library({
           </SearchField>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <Select aria-label="排序" className="w-[136px]" value={sort} variant="secondary" onChange={(key) => onSort(String(key))}>
+        <div className="pl-toolbar-controls">
+          <Select
+            aria-label="排序"
+            className="pl-sort-select"
+            value={sort}
+            variant="secondary"
+            onChange={(key) => onSort(String(key))}
+          >
             <Select.Trigger>
               <Select.Value />
               <Select.Indicator />
@@ -156,7 +168,7 @@ export default function Library({
           {tags.length ? (
             <Select
               aria-label="按标签筛选"
-              className="w-[132px]"
+              className="pl-tag-select"
               isDisabled={!availableTags.length}
               placeholder="添加标签"
               value={null}
@@ -171,8 +183,7 @@ export default function Library({
                 <ListBox>
                   {availableTags.map(([key, label]) => (
                     <ListBox.Item id={key} key={key} textValue={label}>
-                      <TagIcon size={14} />
-                      {label}
+                      #{label}
                       <ListBox.ItemIndicator />
                     </ListBox.Item>
                   ))}
@@ -184,80 +195,78 @@ export default function Library({
           {hasPinned || pinOnly ? (
             <Button
               aria-pressed={pinOnly}
+              className="pl-filter-btn"
               size="sm"
               variant={pinOnly ? "secondary" : "ghost"}
               onPress={onTogglePinOnly}
             >
-              <PinIcon filled={pinOnly} size={15} />
+              <PinIcon filled={pinOnly} size={14} />
               置顶
-              {matches.filter((entry) => entry.pinned_at).length ? (
-                <span className="text-[11px] tabular-nums text-muted">
-                  {matches.filter((entry) => entry.pinned_at).length}
-                </span>
-              ) : null}
+              {pinnedCount ? <span className="pl-mono text-[11px] text-muted">{pinnedCount}</span> : null}
             </Button>
           ) : null}
 
           {filtersActive ? (
-            <Button aria-label="清除筛选" isIconOnly size="sm" variant="ghost" onPress={onClearFilters}>
+            <Button
+              aria-label="清除筛选"
+              className="pl-icon-btn"
+              isIconOnly
+              size="sm"
+              variant="ghost"
+              onPress={onClearFilters}
+            >
               <CloseIcon size={15} />
             </Button>
           ) : null}
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 md:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
-        <section
-          aria-labelledby="scope-title"
-          className={`${mobileDetail ? "hidden" : "flex"} min-h-0 flex-col border-r border-separator bg-surface/25 md:flex`}
-        >
-          <div className="shrink-0 space-y-2 border-b border-separator/70 px-4 py-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold" id="scope-title">
-                {(types[type] || type) + " 条目"}
-              </h2>
-              <span className="text-[11px] text-muted" aria-live="polite">
-                {loading ? "正在载入…" : visible.length === categoryCount ? `共 ${visible.length} 条记录` : `${visible.length} / ${categoryCount} 条记录`}
-              </span>
-            </div>
+          <div className="pl-list-head">
+            <h2 className="pl-list-title" id="scope-title">
+              {(types[type] || type) + " 条目"}
+            </h2>
+            <span aria-live="polite" className="pl-list-count">
+              {loading
+                ? "正在载入…"
+                : visible.length === categoryCount
+                  ? `共 ${visible.length} 条记录`
+                  : `${visible.length} / ${categoryCount} 条记录`}
+            </span>
             {selectedTags.length ? (
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="pl-filter-tags">
                 {selectedTags.map(([key, label]) => (
-                  <Button
+                  <button
                     key={key}
                     aria-label={`移除筛选标签「${label}」`}
-                    className="h-auto rounded-full px-0.5 py-0"
-                    size="sm"
-                    variant="ghost"
-                    onPress={() => onToggleTag(key)}
+                    className="pl-filter-chip"
+                    type="button"
+                    onClick={() => onToggleTag(key)}
                   >
-                    <Chip color="accent" size="sm" variant="soft">
-                      <Chip.Label>{label}</Chip.Label>
-                      <CloseIcon size={11} />
-                    </Chip>
-                  </Button>
+                    #{label}
+                    <CloseIcon size={10} />
+                  </button>
                 ))}
               </div>
             ) : null}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          <div className="pl-list-scroll">
             {loading && !visible.length ? (
               <div className="space-y-2 p-1">
                 {[0, 1, 2, 3, 4].map((index) => (
-                  <Skeleton key={index} className="h-[62px] w-full rounded-[var(--radius)]" />
+                  <Skeleton key={index} className="h-[64px] w-full rounded-[4px]" />
                 ))}
               </div>
             ) : loadError && !entries.length ? (
-              <EmptyState description={loadError} title="无法读取提示词库">
+              <EmptyState description={loadError} icon={<TypeMark type={type} size={44} />} title="无法读取提示词库">
                 <Button size="sm" variant="secondary" onPress={onRetry}>
                   重试
                 </Button>
               </EmptyState>
             ) : visible.length ? (
-              <ul className="space-y-0.5" id="entry-list">
+              <ul className="pl-entry-list" id="entry-list">
                 {visible.map((entry, index) => (
-                  <StatRow
+                  <EntryRow
                     key={entry.id}
                     entry={entry}
                     index={index}
@@ -272,7 +281,7 @@ export default function Library({
             ) : emptyLibrary ? (
               <EmptyState
                 description={entries[0] ? "建立第一条记录，随时复制取用。" : "先从新建一个条目开始。"}
-                icon={<TypeMark type={type} />}
+                icon={<TypeMark size={44} type={type} />}
                 title="资料库还是空的"
               >
                 <Button size="sm" onPress={onCreate}>
@@ -282,7 +291,7 @@ export default function Library({
             ) : (
               <EmptyState
                 description="清除筛选或换个关键词。"
-                icon={<SearchIcon size={22} />}
+                icon={<SearchIcon size={24} />}
                 title="没有匹配的条目"
               >
                 <Button size="sm" variant="secondary" onPress={onClearFilters}>
@@ -295,7 +304,7 @@ export default function Library({
 
         <section
           aria-label="条目详情"
-          className={`${mobileDetail ? "flex" : "hidden"} min-h-0 flex-col md:flex`}
+          className={`pl-detail ${mobileDetail ? "" : "pl-mobile-hidden"}`}
         >
           {selectedEntry ? (
             <EntryDetail

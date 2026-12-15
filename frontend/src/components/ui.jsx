@@ -1,23 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Chip, Tooltip } from "@heroui/react";
+import { Button, Tooltip } from "@heroui/react";
 import { CheckIcon, CopyIcon, MoonIcon, SunIcon } from "../icons.jsx";
 import { copyText, types } from "../lib.js";
 
-const typeColors = { prompt: "accent", skill: "success", mcp: "warning" };
-
-export function TypeMark({ type, size = 38 }) {
+export function TypeMark({ type, size = 34 }) {
   return (
     <span className="type-mark" data-type={type} style={{ width: size, height: size }}>
-      <TypeGlyph type={type} />
+      <TypeGlyph type={type} size={Math.round(size * 0.5)} />
     </span>
   );
 }
 
 export function TypeGlyph({ type, size = 18 }) {
   const icons = {
-    prompt: (
-      <path d="M8 4H5v16h3M16 4h3v16h-3M10 12h4M12 10v4" />
-    ),
+    prompt: <path d="M8 4H5v16h3M16 4h3v16h-3M10 12h4M12 10v4" />,
     skill: (
       <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm-8 4.5 8 4.5 8-4.5M12 12v9M8 5.25l8 4.5" />
     ),
@@ -33,7 +29,7 @@ export function TypeGlyph({ type, size = 18 }) {
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth="1.7"
+      strokeWidth="1.6"
       viewBox="0 0 24 24"
       width={size}
     >
@@ -42,11 +38,12 @@ export function TypeGlyph({ type, size = 18 }) {
   );
 }
 
-export function TypeChip({ type, size = "sm" }) {
+export function TypeChip({ type }) {
   return (
-    <Chip color={typeColors[type] || "default"} size={size} variant="soft">
-      <Chip.Label translate="no">{types[type] || type}</Chip.Label>
-    </Chip>
+    <span className="pl-type-chip" data-type={type}>
+      <TypeGlyph size={11} type={type} />
+      <span translate="no">{types[type] || type}</span>
+    </span>
   );
 }
 
@@ -58,7 +55,7 @@ export function CopyButton({
   onCopied,
   variant = "secondary",
   size = "sm",
-  className,
+  className = "",
   iconOnly = false,
   ariaLabel,
 }) {
@@ -79,7 +76,8 @@ export function CopyButton({
   return (
     <Button
       aria-label={ariaLabel || (copied ? copiedLabel : label)}
-      className={className}
+      className={`copy-button ${className}`.trim()}
+      data-copied={copied ? "true" : undefined}
       isIconOnly={iconOnly}
       size={size}
       variant={copied ? "tertiary" : variant}
@@ -110,7 +108,14 @@ export function ThemeToggle() {
 
   return (
     <Tooltip delay={500}>
-      <Button isIconOnly aria-label={dark ? "切换到浅色模式" : "切换到深色模式"} size="sm" variant="ghost" onPress={toggle}>
+      <Button
+        isIconOnly
+        aria-label={dark ? "切换到浅色模式" : "切换到深色模式"}
+        className="pl-icon-btn"
+        size="sm"
+        variant="ghost"
+        onPress={toggle}
+      >
         {dark ? <SunIcon size={18} /> : <MoonIcon size={18} />}
       </Button>
       <Tooltip.Content>{dark ? "浅色模式" : "深色模式"}</Tooltip.Content>
@@ -120,31 +125,25 @@ export function ThemeToggle() {
 
 export function EmptyState({ icon, title, description, children, className = "" }) {
   return (
-    <div className={`flex flex-col items-center justify-center gap-4 px-6 py-16 text-center ${className}`}>
-      {icon ? (
-        <div className="grid size-16 place-items-center rounded-2xl bg-surface-secondary text-muted">{icon}</div>
-      ) : null}
+    <div className={`pl-empty ${className}`}>
+      {icon ? <div className="pl-empty-mark">{icon}</div> : null}
       <div className="space-y-1.5">
-        <h2 className="text-lg font-semibold tracking-tight text-foreground">{title}</h2>
-        {description ? <p className="max-w-sm text-sm text-muted">{description}</p> : null}
+        <h2 className="pl-empty-title">{title}</h2>
+        {description ? <p className="pl-empty-desc">{description}</p> : null}
       </div>
-      {children}
+      {children ? <div className="pl-empty-actions">{children}</div> : null}
     </div>
   );
 }
 
-export function TagPill({ children, ...props }) {
-  return (
-    <Chip size="sm" variant="soft" {...props}>
-      <Chip.Label>{children}</Chip.Label>
-    </Chip>
-  );
+export function TagPill({ children }) {
+  return <span className="pl-tag">{children}</span>;
 }
 
 export function SpinnerBlock({ label = "正在载入…" }) {
   return (
-    <div className="flex items-center justify-center gap-3 py-14 text-sm text-muted">
-      <span className="inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+    <div className="pl-spinner">
+      <span className="pl-spinner-ring" />
       {label}
     </div>
   );

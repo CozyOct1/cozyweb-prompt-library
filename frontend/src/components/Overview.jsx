@@ -1,50 +1,23 @@
-import { Button, Card, Chip, ProgressBar, Spinner } from "@heroui/react";
-import { GridIcon, McpIcon, PromptIcon, SkillIcon, SparklesIcon } from "../icons.jsx";
-import { formatShortDate, normalized, types } from "../lib.js";
-import { TypeChip } from "./ui.jsx";
+import { Button } from "@heroui/react";
+import { McpIcon, PromptIcon, SkillIcon } from "../icons.jsx";
+import { formatDate, formatShortDate, normalized, types } from "../lib.js";
+import { EmptyState, SpinnerBlock, TypeMark } from "./ui.jsx";
 
-const typeMeta = {
-  prompt: { icon: PromptIcon, color: "accent" },
-  skill: { icon: SkillIcon, color: "success" },
-  mcp: { icon: McpIcon, color: "warning" },
+const typeIcons = {
+  prompt: PromptIcon,
+  skill: SkillIcon,
+  mcp: McpIcon,
 };
 
-function StatCard({ label, value, icon: Icon, type, onPress }) {
-  const clickable = Boolean(onPress);
-  return (
-    <Card
-      className={`stat-tile h-full border border-separator/70 bg-surface/75 ${
-        clickable
-          ? "cursor-pointer hover:border-accent/35 hover:bg-surface hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          : ""
-      }`}
-      role={clickable ? "button" : undefined}
-      tabIndex={clickable ? 0 : undefined}
-      onClick={onPress}
-      onKeyDown={(event) => {
-        if (!clickable) return;
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onPress();
-        }
-      }}
-    >
-      <Card.Content className="flex h-full flex-col gap-3 p-5">
-        <div className="flex items-start justify-between gap-3">
-          <span className="whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.1em] text-muted md:text-xs" translate={type ? "no" : undefined}>
-            {label}
-          </span>
-          <span className="grid size-9 place-items-center rounded-xl bg-surface-secondary text-muted">
-            <Icon size={18} />
-          </span>
-        </div>
-        <strong className="text-3xl font-semibold tracking-tight tabular-nums">{value}</strong>
-      </Card.Content>
-    </Card>
-  );
-}
-
-export default function Overview({ entries, loading, loadError, onSelectType, onRetry }) {
+export default function Overview({
+  entries,
+  loading,
+  loadError,
+  onSelectType,
+  onOpenEntry,
+  onCreate,
+  onRetry,
+}) {
   const ready = entries.length > 0 || (!loading && !loadError);
   const totals = { total: entries.length, prompt: 0, skill: 0, mcp: 0 };
   const now = new Date();
@@ -53,158 +26,282 @@ export default function Overview({ entries, loading, loadError, onSelectType, on
     count: 0,
   }));
   const daysByTime = new Map(days.map((day) => [day.date.getTime(), day]));
-  const tags = new Set();
+  const tagMap = new Map();
   let pinned = 0;
   let tagged = 0;
+  let latest = null;
 
   for (const entry of entries) {
     totals[entry.type] += 1;
     if (entry.pinned_at) pinned += 1;
     if (entry.tags.length) tagged += 1;
-    for (const tag of entry.tags) tags.add(normalized(tag));
-    if (entry.updated_at) {
-      const date = new Date(entry.updated_at);
-      if (Number.isFinite(date.getTime())) {
-        date.setHours(0, 0, 0, 0);
-        const day = daysByTime.get(date.getTime());
-        if (day) day.count += 1;
-      }
+    for (const tag of entry.tags) {
+      const key = normalized(tag);
+      const current = tagMap.get(key) || { label: tag, count: 0 };
+      current.count += 1;
+      tagMap.set(key, current);
+    }
+    const stamp = Date.parse(entry.updated_at || "");
+    if (Number.isFinite(stamp)) {
+      if (!latest || stamp > latest.stamp) latest = { stamp, entry };
+      const date = new Date(stamp);
+      date.setHours(0, 0, 0, 0);
+      const day = daysByTime.get(date.getTime());
+      if (day) day.count += 1;
     }
   }
 
   const value = (number) => (ready ? number.toLocaleString("zh-CN") : "—");
   const peak = Math.max(1, ...days.map((day) => day.count));
-  const activeTags = [...tags].length;
+  const activeTags = tagMap.size;
+  const totalUpdates = days.reduce((sum, day) => sum + day.count, 0);
+  const tagList = [...tagMap.values()].sort(
+    (left, right) => right.count - left.count || left.label.localeCompare(right.label, "zh-CN"),
+  );
+  const recent = [...entries]
+    .sort((left, right) => (Date.parse(right.updated_at) || 0) - (Date.parse(left.updated_at) || 0))
+    .slice(0, 4);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-8">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="pl-view">
+      <div className="pl-overview-inner">
+        <div className="pl-page-head">
           <div>
-            <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.16em] text-muted">
-              <SparklesIcon size={14} />
-              CozyWeb
-            </div>
-            <h2 className="text-2xl font-semibold tracking-tight md:text-[28px]">总览</h2>
-            <p className="mt-1 text-sm text-muted">看看资料库的规模、分布与最近更新。</p>
+            <p className="pl-eyebrow">Library Ledger</p>
+            <h2 className="pl-page-title">馆藏总账</h2>
+            <p className="pl-page-desc">
+              {!ready ? "正在读取提示词库的统计信息。" : "按类型、更新时间与标签整理你的馆藏。"}
+            </p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-muted" aria-live="polite">
+          <div className="pl-sync" data-state={loadError ? "error" : "ok"} aria-live="polite">
             {loading ? (
               <>
-                <Spinner color="current" size="sm" />
-                正在载入统计…
+                <span className="pl-spinner-ring" />
+                正在同步
               </>
             ) : loadError ? (
               <>
-                <span className="text-danger">{loadError}</span>
+                <span className="pl-status-dot" />
+                {loadError}
                 <Button size="sm" variant="secondary" onPress={onRetry}>
                   重试
                 </Button>
               </>
             ) : (
-              <Chip color="success" size="sm" variant="soft">
-                <Chip.Label>已同步</Chip.Label>
-              </Chip>
+              <>
+                <span className="pl-status-dot" />
+                已同步
+              </>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard icon={GridIcon} label="条目总数" value={value(totals.total)} />
-          {Object.keys(types).map((type) => (
-            <StatCard
-              key={type}
-              icon={typeMeta[type].icon}
-              label={types[type]}
-              type={type}
-              value={value(totals[type])}
-              onPress={() => onSelectType(type)}
-            />
-          ))}
-        </div>
+        <div className="pl-folio">
+        <section aria-label="馆藏账本" className="pl-ledger-block">
+          <div className="pl-ledger-grid">
+            <div className="pl-ledger-total">
+              <div>
+                <p className="pl-eyebrow">馆藏总数 · Total</p>
+                <strong className="pl-total-number">
+                  {value(totals.total)}
+                  <span className="pl-total-unit">条</span>
+                </strong>
+              </div>
+              <div className="pl-total-meta">
+                {latest ? (
+                  <>
+                    <span>LAST UPDATE</span>
+                    <strong>{formatDate(latest.entry.updated_at)}</strong>
+                  </>
+                ) : (
+                  <span>尚无更新记录</span>
+                )}
+              </div>
+            </div>
 
-        <div className="grid gap-3 lg:grid-cols-2">
-          <Card className="border border-separator/70 bg-surface/75">
-            <Card.Header className="flex flex-row items-center justify-between p-5 pb-2">
-              <Card.Title className="text-sm font-semibold">条目分布</Card.Title>
-              <Chip size="sm" variant="soft">
-                <Chip.Label>{value(totals.total)} 条</Chip.Label>
-              </Chip>
-            </Card.Header>
-            <Card.Content className="space-y-4 p-5 pt-2">
+            <div className="pl-dist-list" role="list" aria-label="条目分布">
               {Object.keys(types).map((type) => {
-                const Meta = typeMeta[type];
                 const percent = Math.round((totals[type] * 100) / (totals.total || 1));
-                const color = Meta.color;
+                const Icon = typeIcons[type];
                 return (
-                  <div key={type} className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-3 text-sm">
-                      <span className="flex items-center gap-2">
-                        <Meta.icon className="text-muted" size={15} />
-                        <span translate="no">{types[type]}</span>
-                      </span>
-                      <span className="tabular-nums text-muted">
-                        {value(totals[type])} <span className="text-[11px]">· {percent}%</span>
-                      </span>
-                    </div>
-                    <ProgressBar aria-label={`${types[type]} 占比`} color={color} size="sm" value={percent}>
-                      <ProgressBar.Track>
-                        <ProgressBar.Fill />
-                      </ProgressBar.Track>
-                    </ProgressBar>
-                  </div>
+                  <button
+                    key={type}
+                    aria-label={`查看 ${types[type]} 条目`}
+                    className="pl-dist-row"
+                    data-type={type}
+                    role="listitem"
+                    style={{ "--pct": `${percent}%` }}
+                    type="button"
+                    onClick={() => onSelectType(type)}
+                  >
+                    <span className="type-mark" data-type={type}>
+                      <Icon size={16} />
+                    </span>
+                    <span className="pl-dist-name">{types[type]}</span>
+                    <span className="pl-dist-bar">
+                      <span className="pl-dist-fill" />
+                    </span>
+                    <span className="pl-dist-count">{value(totals[type])}</span>
+                    <span className="pl-dist-pct">{percent}%</span>
+                  </button>
                 );
               })}
-            </Card.Content>
-          </Card>
+            </div>
+          </div>
+        </section>
 
-          <Card className="border border-separator/70 bg-surface/75">
-            <Card.Header className="flex flex-row items-center justify-between p-5 pb-2">
+        <div className="pl-overview-cols">
+          <section aria-labelledby="activity-title" className="pl-overview-panel">
+            <div className="pl-panel-head">
               <div>
-                <Card.Title className="text-sm font-semibold">近 7 天更新</Card.Title>
-                <Card.Description className="mt-0.5 text-xs">按条目最后更新时间统计</Card.Description>
+                <h3 className="pl-panel-title" id="activity-title">
+                  近 7 天更新
+                </h3>
+                <p className="pl-panel-desc">按条目最后更新时间统计</p>
               </div>
-              <Chip size="sm" variant="soft">
-                <Chip.Label>{value(days.reduce((sum, day) => sum + day.count, 0))} 次</Chip.Label>
-              </Chip>
-            </Card.Header>
-            <Card.Content className="space-y-2.5 p-5 pt-2">
-              {days.map(({ date, count }, index) => (
-                <div key={date.getTime()} className="grid grid-cols-[52px_minmax(0,1fr)_28px] items-center gap-3">
-                  <span className={`text-xs tabular-nums ${index === days.length - 1 ? "font-semibold" : "text-muted"}`}>
-                    {index === days.length - 1 ? "今天" : formatShortDate(date.toISOString())}
-                  </span>
-                  <ProgressBar aria-label={`${formatShortDate(date.toISOString())} 更新数`} color="accent" size="sm" value={(count * 100) / peak}>
-                    <ProgressBar.Track>
-                      <ProgressBar.Fill />
-                    </ProgressBar.Track>
-                  </ProgressBar>
-                  <span className="text-right text-xs font-medium tabular-nums">{value(count)}</span>
+              <span className="pl-panel-stat">
+                <strong>{value(totalUpdates)}</strong> 次
+              </span>
+            </div>
+            {ready && totalUpdates === 0 ? (
+              <div className="pl-chart-empty">
+                <div aria-hidden="true" className="pl-chart-flat">
+                  {days.map(({ date }) => (
+                    <span key={date.getTime()} />
+                  ))}
                 </div>
-              ))}
-            </Card.Content>
-          </Card>
+                <p>近 7 天没有更新记录</p>
+              </div>
+            ) : (
+              <div className="pl-chart-wrap">
+                <div className="pl-chart">
+                  {days.map(({ date, count }, index) => {
+                    const isToday = index === days.length - 1;
+                    const barHeight = count ? Math.max(8, Math.round((count / peak) * 96)) : 3;
+                    return (
+                      <div
+                        key={date.getTime()}
+                        className="pl-chart-col"
+                        data-active={count > 0}
+                        data-today={isToday}
+                        style={{ "--bar-h": `${barHeight}px`, "--i": index }}
+                      >
+                        <span className="pl-chart-count">{value(count)}</span>
+                        <span className="pl-chart-bar-space">
+                          <span className="pl-chart-bar" />
+                        </span>
+                        <span className="pl-chart-day">
+                          {isToday ? "今天" : formatShortDate(date.toISOString())}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section aria-labelledby="organize-title" className="pl-overview-panel">
+            <div className="pl-panel-head">
+              <div>
+                <h3 className="pl-panel-title" id="organize-title">
+                  整理情况
+                </h3>
+                <p className="pl-panel-desc">置顶与标签使用</p>
+              </div>
+            </div>
+            <div className="pl-org-body">
+              <dl>
+                <div className="pl-org-row">
+                  <dt>置顶条目</dt>
+                  <dd>{value(pinned)}</dd>
+                </div>
+                <div className="pl-org-row">
+                  <dt>已加标签</dt>
+                  <dd>{value(tagged)}</dd>
+                </div>
+                <div className="pl-org-row">
+                  <dt>标签种类</dt>
+                  <dd>{value(activeTags)}</dd>
+                </div>
+              </dl>
+              <div className="pl-org-tags">
+                <p className="pl-org-tags-label">Tag Index · 标签索引</p>
+                {tagList.length ? (
+                  <div className="pl-org-tag-list">
+                    {tagList.map((tag) => (
+                      <span className="pl-org-tag" key={tag.label}>
+                        #{tag.label}
+                        <span className="pl-org-tag-count">{value(tag.count)}</span>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted">暂无标签</p>
+                )}
+              </div>
+            </div>
+          </section>
         </div>
 
-        <Card className="border border-separator/70 bg-surface/75">
-          <Card.Header className="p-5 pb-2">
-            <Card.Title className="text-sm font-semibold">整理情况</Card.Title>
-          </Card.Header>
-          <Card.Content className="grid grid-cols-3 gap-4 p-5 pt-2">
-            <div className="space-y-1">
-              <dt className="text-xs text-muted">置顶条目</dt>
-              <dd className="text-xl font-semibold tabular-nums">{value(pinned)}</dd>
+        <section aria-labelledby="recent-title" className="pl-overview-panel pl-recent-panel">
+          <div className="pl-panel-head">
+            <div>
+              <h3 className="pl-panel-title" id="recent-title">
+                最近更新
+              </h3>
+              <p className="pl-panel-desc">点击条目进入对应馆藏</p>
             </div>
-            <div className="space-y-1">
-              <dt className="text-xs text-muted">已加标签</dt>
-              <dd className="text-xl font-semibold tabular-nums">{value(tagged)}</dd>
+            <span className="pl-panel-stat">
+              共 <strong>{value(totals.total)}</strong> 条
+            </span>
+          </div>
+          {loading && !entries.length ? (
+            <SpinnerBlock label="正在载入馆藏…" />
+          ) : loadError && !entries.length ? (
+            <EmptyState description={loadError} icon={<TypeMark type="prompt" size={44} />} title="无法读取提示词库">
+              <Button size="sm" variant="secondary" onPress={onRetry}>
+                重试
+              </Button>
+            </EmptyState>
+          ) : recent.length ? (
+            <div className="pl-recent-list">
+              {recent.map((entry, index) => (
+                <button
+                  key={entry.id}
+                  className="pl-recent-row"
+                  type="button"
+                  onClick={() => onOpenEntry(entry)}
+                >
+                  <span className="pl-recent-index">{String(index + 1).padStart(2, "0")}</span>
+                  <TypeMark size={30} type={entry.type} />
+                  <span className="pl-recent-main">
+                    <span className="pl-recent-title">{entry.title}</span>
+                    <span className="pl-recent-meta">
+                      {entry.tags.slice(0, 3).map((tag) => (
+                        <span className="pl-recent-tag" key={tag}>
+                          #{tag}
+                        </span>
+                      ))}
+                      {entry.updated_at ? <span>{formatDate(entry.updated_at)}</span> : null}
+                    </span>
+                  </span>
+                </button>
+              ))}
             </div>
-            <div className="space-y-1">
-              <dt className="text-xs text-muted">标签种类</dt>
-              <dd className="text-xl font-semibold tabular-nums">{value(activeTags)}</dd>
-            </div>
-          </Card.Content>
-        </Card>
+          ) : (
+            <EmptyState
+              description="收下常用的提示词、Skill 与 MCP，随时复制取用。"
+              icon={<TypeMark size={44} type="prompt" />}
+              title="资料库还是空的"
+            >
+              <Button size="sm" onPress={onCreate}>
+                新建条目
+              </Button>
+            </EmptyState>
+          )}
+        </section>
+        </div>
       </div>
     </div>
   );

@@ -693,7 +693,6 @@ export default function EntryEditor({
                   >
                     <Label>类型</Label>
                     <Select.Trigger>
-                      <TypeGlyph size={16} type={type} />
                       <Select.Value />
                       <Select.Indicator />
                     </Select.Trigger>

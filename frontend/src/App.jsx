@@ -471,142 +471,189 @@ export default function App() {
   }, [categoryTags, tagFilters]);
 
   const newEntryDisabled = loading && entries.length === 0;
+  const detailVisible =
+    view !== "overview" && Boolean(selectedEntry) && (!isMobile || mobileDetail);
+  const currentNav = navItems.find((item) => item.id === view) || navItems[0];
+  const viewSub = {
+    overview: "LIBRARY LEDGER",
+    prompt: "PROMPT INDEX",
+    skill: "SKILL INDEX",
+    mcp: "MCP INDEX",
+  }[view];
+
+  const openFromOverview = useCallback((entry) => {
+    if (!entry) return;
+    setView(entry.type);
+    setLastView(entry.type);
+    setSelectedId(entry.id);
+    if (mobileRef.current) {
+      setMobileDetail(true);
+      showDetailInLocation(entry.id, true);
+      window.scrollTo(0, 0);
+    } else {
+      showDetailInLocation(entry.id, false);
+    }
+  }, []);
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+    <div className="pl-shell">
       <Toast.Provider placement="bottom end" />
-      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-separator bg-background/75 px-3 backdrop-blur-md md:gap-4 md:px-5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <img alt="" className="size-8 shrink-0 rounded-lg shadow-sm" src="./assets/library-mark.svg" />
+      <aside aria-label="资料库导航" className="pl-rail">
+        <div className="pl-brand">
+          <img alt="" src="./assets/library-mark.svg" />
           <div className="min-w-0">
-            <h1 className="truncate text-[15px] font-semibold tracking-tight md:text-base">我的提示词库</h1>
-            <p className="hidden text-[11px] text-muted sm:block">Prompt · Skill · MCP</p>
+            <p className="pl-brand-name">我的提示词库</p>
+            <p className="pl-brand-sub">Prompt · Skill · MCP</p>
           </div>
         </div>
-
-        <div className="ms-auto flex items-center gap-1.5">
-          <ThemeToggle />
-          <Dropdown>
-            <Button aria-label="资料库管理" size="sm" variant="ghost">
-              <MoreIcon size={18} />
-              <span className="hidden sm:inline">管理</span>
-            </Button>
-            <Dropdown.Popover>
-              <Dropdown.Menu onAction={onManageAction}>
-                <Dropdown.Item id="tags" textValue="管理标签">
-                  <TagIcon size={16} />
-                  <Label>管理标签</Label>
-                </Dropdown.Item>
-                <Dropdown.Item id="trash" textValue="回收站">
-                  <TrashIcon size={16} />
-                  <Label>回收站</Label>
-                </Dropdown.Item>
-                <Dropdown.Item id="refresh" textValue="刷新列表">
-                  <RefreshIcon size={16} />
-                  <Label>刷新列表</Label>
-                </Dropdown.Item>
-                <Dropdown.Item id="shortcuts" textValue="键盘快捷键">
-                  <KeyboardIcon size={16} />
-                  <Label>键盘快捷键</Label>
-                </Dropdown.Item>
-                <Separator />
-                <Dropdown.Item id="signout" textValue="退出登录" variant="danger">
-                  <SignOutIcon size={16} />
-                  <Label>退出登录</Label>
-                </Dropdown.Item>
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
-          <Button isDisabled={newEntryDisabled} size="sm" onPress={() => openEditor()}>
-            <PlusIcon size={16} />
-            <span>新建<span className="hidden sm:inline">条目</span></span>
-          </Button>
-        </div>
-      </header>
-
-      <form action="./signout" id="signout-form" method="post" className="hidden" />
-
-      <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[222px] shrink-0 flex-col border-r border-separator bg-surface/35 md:flex">
-          <div className="flex flex-1 flex-col gap-1 overflow-y-auto p-3">
-            <p className="px-2 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">资料库</p>
-            {navItems.map((item) => {
+        <div className="pl-rail-scroll">
+          <div className="pl-rail-section">
+            <div className="pl-rail-heading">
+              <span className="pl-eyebrow">馆藏 · Library</span>
+            </div>
+            {navItems.map((item, index) => {
               const Glyph = item.icon;
               const active = view === item.id;
               return (
-                <Button
+                <button
                   key={item.id}
                   aria-current={active ? "page" : undefined}
                   aria-pressed={active}
-                  className={`justify-start ${active ? "font-semibold" : ""}`}
-                  fullWidth
-                  size="sm"
-                  variant={active ? "secondary" : "ghost"}
-                  onPress={() => switchView(item.id)}
+                  className="pl-nav-item"
+                  type="button"
+                  onClick={() => switchView(item.id)}
                 >
-                  <Glyph size={17} />
-                  <span>{item.label}</span>
+                  <span className="pl-nav-index">{String(index + 1).padStart(2, "0")}</span>
+                  <Glyph size={16} />
+                  <span className="pl-nav-label">{item.label}</span>
                   {item.id !== "overview" ? (
-                    <span className="ms-auto text-[11px] tabular-nums text-muted">
+                    <span className="pl-nav-count">
                       {entries.filter((entry) => entry.type === item.id).length}
                     </span>
                   ) : null}
-                </Button>
+                </button>
               );
             })}
+          </div>
 
-            <Separator className="my-3" />
-            <div className="flex items-center justify-between px-2 pb-1 text-[11px] font-medium uppercase tracking-[0.14em] text-muted">
-              <span>标签</span>
-              {view !== "overview" && categoryTags.length ? <span className="tabular-nums">{categoryTags.length}</span> : null}
+          <div className="pl-rail-section">
+            <div className="pl-rail-heading">
+              <span className="pl-eyebrow">标签 · Tags</span>
+              {view !== "overview" && categoryTags.length ? (
+                <span>{categoryTags.length}</span>
+              ) : null}
             </div>
             {view === "overview" ? (
-              <p className="px-2 py-2 text-xs leading-5 text-muted">进入 Prompt、Skill 或 MCP 后可按标签筛选。</p>
+              <p className="pl-rail-note">进入 Prompt、Skill 或 MCP 后可按标签筛选。</p>
             ) : categoryTags.length ? (
-              <div className="flex flex-col gap-0.5">
-                {categoryTags.map(([key, label]) => {
-                  const active = tagFilters.has(key);
-                  return (
-                    <Button
-                      key={key}
-                      aria-pressed={active}
-                      className={`justify-start font-normal ${active ? "font-medium" : ""}`}
-                      fullWidth
-                      size="sm"
-                      variant={active ? "secondary" : "ghost"}
-                      onPress={() => toggleTag(key)}
-                    >
-                      <TagIcon size={15} />
-                      <span className="truncate">{label}</span>
-                    </Button>
-                  );
-                })}
-              </div>
+              categoryTags.map(([key, label]) => {
+                const active = tagFilters.has(key);
+                return (
+                  <button
+                    key={key}
+                    aria-pressed={active}
+                    className="pl-rail-tag"
+                    type="button"
+                    onClick={() => toggleTag(key)}
+                  >
+                    <span className="pl-hash">#</span>
+                    <span className="truncate">{label}</span>
+                  </button>
+                );
+              })
             ) : (
-              <p className="px-2 py-2 text-xs text-muted">暂无标签</p>
+              <p className="pl-rail-note">暂无标签</p>
             )}
           </div>
-        </aside>
+        </div>
+        <div className="pl-rail-foot">CozyWeb · Private Index</div>
+      </aside>
 
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-separator bg-background/60 px-2 py-2 md:hidden">
-            {navItems.map((item) => {
-              const Glyph = item.icon;
-              const active = view === item.id;
-              return (
-                <Button
-                  key={item.id}
-                  aria-pressed={active}
-                  size="sm"
-                  variant={active ? "secondary" : "ghost"}
-                  onPress={() => switchView(item.id)}
-                >
-                  <Glyph size={16} />
-                  {item.label}
-                </Button>
-              );
-            })}
+      <div className="pl-main">
+        <header className="pl-topbar">
+          <div className="pl-topbar-id">
+            <img alt="" className="size-7 rounded-lg md:hidden" src="./assets/library-mark.svg" />
+            <div className="pl-topbar-crumb">
+              <span className="pl-topbar-title">{currentNav.label}</span>
+              <span className="pl-topbar-sub hidden sm:inline">{viewSub}</span>
+            </div>
           </div>
+
+          <div className="pl-topbar-actions">
+            <ThemeToggle />
+            <Dropdown>
+              <Button aria-label="资料库管理" className="pl-ghost-btn" size="sm" variant="ghost">
+                <MoreIcon size={17} />
+                <span className="hidden sm:inline">管理</span>
+              </Button>
+              <Dropdown.Popover>
+                <Dropdown.Menu onAction={onManageAction}>
+                  <Dropdown.Item id="tags" textValue="管理标签">
+                    <TagIcon size={16} />
+                    <Label>管理标签</Label>
+                  </Dropdown.Item>
+                  <Dropdown.Item id="trash" textValue="回收站">
+                    <TrashIcon size={16} />
+                    <Label>回收站</Label>
+                  </Dropdown.Item>
+                  <Dropdown.Item id="refresh" textValue="刷新列表">
+                    <RefreshIcon size={16} />
+                    <Label>刷新列表</Label>
+                  </Dropdown.Item>
+                  <Dropdown.Item id="shortcuts" textValue="键盘快捷键">
+                    <KeyboardIcon size={16} />
+                    <Label>键盘快捷键</Label>
+                  </Dropdown.Item>
+                  <Separator />
+                  <Dropdown.Item id="signout" textValue="退出登录" variant="danger">
+                    <SignOutIcon size={16} />
+                    <Label>退出登录</Label>
+                  </Dropdown.Item>
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
+            <Button
+              className="pl-new-btn"
+              isDisabled={newEntryDisabled}
+              size="sm"
+              variant={detailVisible ? "secondary" : "primary"}
+              onPress={() => openEditor()}
+            >
+              <PlusIcon size={15} />
+              <span>
+                新建<span className="hidden sm:inline">条目</span>
+              </span>
+            </Button>
+          </div>
+        </header>
+
+        <nav aria-label="资料库视图" className="pl-mobile-nav">
+          {navItems.map((item) => {
+            const Glyph = item.icon;
+            const active = view === item.id;
+            return (
+              <button
+                key={item.id}
+                aria-pressed={active}
+                className="pl-nav-item"
+                type="button"
+                onClick={() => switchView(item.id)}
+              >
+                <Glyph size={15} />
+                <span>{item.label}</span>
+                {item.id !== "overview" ? (
+                  <span className="pl-nav-count">
+                    {entries.filter((entry) => entry.type === item.id).length}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+
+        <main className="pl-workspace">
+
+      <form action="./signout" id="signout-form" method="post" className="hidden" />
 
           {view === "overview" ? (
             <Overview
@@ -614,6 +661,8 @@ export default function App() {
               loading={loading}
               loadError={loadError}
               onSelectType={switchView}
+              onOpenEntry={openFromOverview}
+              onCreate={() => openEditor()}
               onRetry={() => loadEntries()}
             />
           ) : (
